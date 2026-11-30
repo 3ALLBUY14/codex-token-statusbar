@@ -14,12 +14,9 @@
 
 <a href="docs/images/statusbar.png"><img src="docs/images/readme-cover.png" width="100%" alt="Codex Token 状态条预览，显示轮次均速、上下文占用和 Token 用量"></a>
 
-<details open>
-<summary><a name="宣传片"></a><strong>V3 宣传片</strong> · 44 秒</summary>
+### 宣传片
 
 https://github.com/user-attachments/assets/5fd3f091-b380-4635-a90d-2e237f557629
-
-</details>
 
 </td>
 </tr>
