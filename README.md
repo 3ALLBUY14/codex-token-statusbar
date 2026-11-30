@@ -15,6 +15,8 @@
 <details>
 <summary><strong>观看 V3 宣传片</strong> · 44 秒</summary>
 
+https://github.com/user-attachments/assets/7e3262b6-8222-4f99-9adf-895b4c0f0301
+
 浮条操作、上下文、账号额度和用量历史。
 
 </details>
