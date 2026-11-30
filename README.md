@@ -3,11 +3,21 @@
 
 <p align="center">
   <strong><a href="https://github.com/3ALLBUY14/codex-token-statusbar/releases/latest">下载 Windows x64</a></strong>
+  &nbsp;·&nbsp; <a href="#宣传片">宣传片</a>
   &nbsp;·&nbsp; <a href="#安装与使用">安装与使用</a>
   &nbsp;·&nbsp; <a href="#界面预览">界面预览</a>
 </p>
 
 <p align="center"><a href="docs/images/statusbar.png"><img src="docs/images/readme-cover.png" width="760" alt="Codex Token 状态条预览，显示轮次均速、上下文占用和 Token 用量"></a></p>
+
+## 宣传片
+
+<details>
+<summary><strong>观看 V3 宣传片</strong> · 44 秒</summary>
+
+浮条操作、上下文、账号额度和用量历史。
+
+</details>
 
 ## 安装与使用
 
