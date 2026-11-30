@@ -8,18 +8,22 @@
   &nbsp;·&nbsp; <a href="#界面预览">界面预览</a>
 </p>
 
-<p align="center"><a href="docs/images/statusbar.png"><img src="docs/images/readme-cover.png" width="760" alt="Codex Token 状态条预览，显示轮次均速、上下文占用和 Token 用量"></a></p>
+<table align="center" width="700">
+<tr>
+<td width="700">
 
-## 宣传片
+<a href="docs/images/statusbar.png"><img src="docs/images/readme-cover.png" width="100%" alt="Codex Token 状态条预览，显示轮次均速、上下文占用和 Token 用量"></a>
 
-<details>
-<summary><strong>观看 V3 宣传片</strong> · 44 秒</summary>
+<details open>
+<summary><a name="宣传片"></a><strong>V3 宣传片</strong> · 44 秒</summary>
 
 https://github.com/user-attachments/assets/5fd3f091-b380-4635-a90d-2e237f557629
 
-浮条操作、上下文、账号额度和用量历史。
-
 </details>
+
+</td>
+</tr>
+</table>
 
 ## 安装与使用
 
