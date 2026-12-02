@@ -8,6 +8,18 @@ npm test
 npm start
 ```
 
+## 目录结构
+
+- `src/`：Electron 主进程、统计与 IPC 核心逻辑及 `src/ui/` 界面代码
+- `native/`：Windows 窗口跟随与贴靠原生助手（C#）
+- `assets/icons/`：应用图标资源
+- `installer/`：Windows 安装与卸载脚本
+- `scripts/`：构建、打包、发布、诊断与基准测试脚本
+- `test/`：单元测试与 `test/smoke/` Electron 冒烟检查
+- `docs/`：性能说明与 README 界面截图
+- `third_party/`：上游参考源码与开源许可证留档
+- `.github/`：CI 工作流、Issue 模板、贡献指南与安全策略
+
 `npm start` 与 `npm run package` 会使用 Windows 自带的 .NET Framework 4.x x64 编译器编译 `native/`，产物位于忽略的 `artifacts/native-helper/`。无需额外下载 SDK；源文件未变化时复用缓存。可运行 `npm run build:helper` 单独构建、`npm run verify:helper` 验证真实助手进程、`npm run benchmark:helper` 对比两种助手的首次响应。测量限制见 `docs/PERFORMANCE.md`。不要提交编译后的助手。
 
 修改界面后运行模拟数据检查：

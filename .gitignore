@@ -2,6 +2,7 @@ node_modules/
 dist/
 artifacts/
 release/
+宣传片/
 *.zip
 *.sha256
 .env

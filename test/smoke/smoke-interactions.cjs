@@ -3,13 +3,13 @@ const { screen } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { SettingsStore } = require('./settings.cjs');
+const { SettingsStore } = require('../../src/settings.cjs');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function mouseProbe(from, to = from, drag = false) {
   const start = screen.dipToScreenPoint(from);
   const end = screen.dipToScreenPoint(to);
-  const source = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'mouse-probe.ps1'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, 'mouse-probe.ps1'), 'utf8');
   const command = `& {\n${source}\n} -StartX ${start.x} -StartY ${start.y} -EndX ${end.x} -EndY ${end.y} -Drag $${drag ? 'true' : 'false'}`;
   await new Promise((resolve, reject) => {
     const child = spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', command], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });

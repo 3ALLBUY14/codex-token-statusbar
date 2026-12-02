@@ -608,8 +608,8 @@ async function smokeCheck() {
       getComputedStyle(caption).appRegion === 'drag' && icon.complete && icon.naturalWidth > 0;
   })()`);
   if (!captionLayout) throw new Error('Settings caption or app icon did not render correctly');
-  const opacityCheck = await require('./smoke-opacity.cjs').checkOpacity({ overlay, settingsWindow, settings, publish, artifactDirectory });
-  const settingsUx = await require('./settings-ux-smoke.cjs').checkSettingsUx({ win: settingsWindow, overlay, settings, publish, artifactDirectory });
+  const opacityCheck = await require('../test/smoke/smoke-opacity.cjs').checkOpacity({ overlay, settingsWindow, settings, publish, artifactDirectory });
+  const settingsUx = await require('../test/smoke/settings-ux-smoke.cjs').checkSettingsUx({ win: settingsWindow, overlay, settings, publish, artifactDirectory });
   const toolDetails = await settingsWindow.webContents.executeJavaScript(`(() => {
     document.getElementById('open-tool-details').click();
     const list = document.getElementById('settings-tool-records');
@@ -645,8 +645,8 @@ async function smokeCheck() {
   await settingsWindow.webContents.executeJavaScript('document.getElementById("tab-display").click()');
   await new Promise(resolve => setTimeout(resolve, 150));
   fs.writeFileSync(path.join(artifactDirectory, 'settings.png'), (await settingsWindow.webContents.capturePage(undefined, { stayAwake: true })).toPNG());
-  const settingsFeatures = await require('./settings-smoke.cjs').checkSettingsFeatures({ win: settingsWindow, overlay, state: demoState(), settings, setFixture: value => { fixtureOverride = value; publish(); }, artifactDirectory });
-  const usageCheck = await require('./smoke-usage.cjs').checkUsage({
+  const settingsFeatures = await require('../test/smoke/settings-smoke.cjs').checkSettingsFeatures({ win: settingsWindow, overlay, state: demoState(), settings, setFixture: value => { fixtureOverride = value; publish(); }, artifactDirectory });
+  const usageCheck = await require('../test/smoke/smoke-usage.cjs').checkUsage({
     overlay, win: settingsWindow, settings, state: demoState(), artifactDirectory,
     setFixture(value, records = null) { fixtureOverride = value; fixtureRequests = records; publish(); },
   });
@@ -813,7 +813,7 @@ async function smokeCheck() {
   const expandedAgain = await overlay.webContents.executeJavaScript("!document.getElementById('shell').classList.contains('compact') && getComputedStyle(document.querySelector('.statusbar .k')).display !== 'none'");
   if (!narrow.compact || narrow.hidden < 1 || narrow.firstVisible !== 'ttft' || !narrow.barFits || !narrow.metricsFit || narrow.detailsList !== narrow.extraHidden || !expandedAgain) throw new Error('Window resizing did not preserve metric priority and access: ' + JSON.stringify(narrow));
   const docking = await smokeDocking();
-  const interactions = process.argv.includes('--smoke-no-mouse') ? { skipped: true } : await require('./smoke-interactions.cjs').checkInteractions({ overlay, settingsWindow, settings, publish, positionOverlay, artifactDirectory });
+  const interactions = process.argv.includes('--smoke-no-mouse') ? { skipped: true } : await require('../test/smoke/smoke-interactions.cjs').checkInteractions({ overlay, settingsWindow, settings, publish, positionOverlay, artifactDirectory });
   const report = { layout, settingsLayout, settingsScroll, settingsTypography, toolDetails, hiddenText, longDetailLayout, interactions, settingsPersistence: { uiChangeSaved: true, freshStoreRestored: true, reloadedControlRestored: true }, responsiveLabels: narrow.compact && expandedAgain, narrowOverflow: narrow, health: latest.health, ipcConnected: ipc.connected, selectionMode: latest.selection.mode, hasUsage: latest.session?.hasUsage ?? false };
   report.settingsFeatures = settingsFeatures;
   report.usage = usageCheck;

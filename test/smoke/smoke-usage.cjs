@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const { ResponseLedger, buildUsageIndex } = require('./response-usage.cjs');
-const { SettingsStore } = require('./settings.cjs');
+const { ResponseLedger, buildUsageIndex } = require('../../src/response-usage.cjs');
+const { SettingsStore } = require('../../src/settings.cjs');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function checkUsage({ overlay, win, settings, state, setFixture, artifactDirectory }) {
   const previous = { ...settings.value }, bounds = win.getBounds(), fixture = structuredClone(state);

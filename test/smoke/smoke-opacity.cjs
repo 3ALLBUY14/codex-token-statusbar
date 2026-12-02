@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const { SettingsStore } = require('./settings.cjs');
+const { SettingsStore } = require('../../src/settings.cjs');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function checkOpacity({ overlay, settingsWindow, settings, publish, artifactDirectory }) {
   const previous = settings.value.opacity;
