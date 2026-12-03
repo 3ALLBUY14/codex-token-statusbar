@@ -99,6 +99,14 @@ function averageSpeed(outputTokens, durationMs, firstTokenMs) {
   };
 }
 
+function speedStatus(tokensPerSecond) {
+  if (!Number.isFinite(tokensPerSecond) || tokensPerSecond < 0) return { level: 'unknown', label: null, tone: 'blue' };
+  if (tokensPerSecond >= 60) return { level: 'fast', label: '流畅', tone: 'teal' };
+  if (tokensPerSecond >= 25) return { level: 'normal', label: '正常', tone: 'blue' };
+  if (tokensPerSecond >= 10) return { level: 'slow', label: '偏慢', tone: 'amber' };
+  return { level: 'stalled', label: '极慢', tone: 'rose' };
+}
+
 function contextStatus(percent, capacity) {
   if (!Number.isFinite(percent) || !Number.isFinite(capacity) || capacity <= 0) return { level: 'unknown', warningAt: null, criticalAt: null };
   const large = capacity >= 1000000;
@@ -196,6 +204,7 @@ class SessionAccumulator {
       if (typeof item.id === 'string' && item.id.length <= 256) {
         if (this.toolIds.has(item.id)) return;
         this.toolIds.add(item.id);
+        if (this.toolIds.size > 10000) this.toolIds.delete(this.toolIds.values().next().value);
       }
       const failed = item.status === 'failed' || Number.isSafeInteger(item.exit_code) && item.exit_code !== 0 || Boolean(item.failure);
       const durationMs = toolDurationMs(item.duration);
@@ -389,4 +398,4 @@ class JsonlDecoder {
   }
 }
 
-module.exports = { SessionAccumulator, JsonlDecoder, emptyUsage, usageOf, localDay, averageSpeed, contextStatus, toolDurationMs, normalizeQuota };
+module.exports = { SessionAccumulator, JsonlDecoder, emptyUsage, usageOf, localDay, averageSpeed, speedStatus, contextStatus, toolDurationMs, normalizeQuota };

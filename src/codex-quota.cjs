@@ -9,14 +9,21 @@ const { promisify } = require('node:util');
 const { normalizeQuota } = require('./metrics.cjs');
 
 const home = os.homedir();
+let cachedCodexExecutable = null;
 
-async function findCodex(signal) {
+async function findCodex(signal, { forceRefresh = false } = {}) {
+  if (!forceRefresh && cachedCodexExecutable && existsSync(cachedCodexExecutable)) {
+    return cachedCodexExecutable;
+  }
   const windows = process.platform === 'win32';
   const name = windows ? 'codex.exe' : 'codex';
   for (const directory of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!path.isAbsolute(directory)) continue;
     const executable = path.join(directory, name);
-    if (existsSync(executable)) return executable;
+    if (existsSync(executable)) {
+      cachedCodexExecutable = executable;
+      return executable;
+    }
   }
   if (!windows) return null;
   // Explorer launches often lack the Desktop package's directory on PATH.
@@ -28,7 +35,12 @@ async function findCodex(signal) {
   const location = stdout.trim();
   if (!path.isAbsolute(location)) return null;
   const executable = path.join(location, 'app', 'resources', name);
-  return existsSync(executable) ? executable : null;
+  if (existsSync(executable)) {
+    cachedCodexExecutable = executable;
+    return executable;
+  }
+  cachedCodexExecutable = null;
+  return null;
 }
 
 function parseOfficialQuota(result, recordedAt = Date.now()) {
@@ -84,7 +96,11 @@ function readAppServerQuota(executable, version, signal) {
 async function readCodexQuota(version, signal) {
   try {
     const executable = await findCodex(signal);
-    if (executable && !signal.aborted) return await readAppServerQuota(executable, version, signal);
+    if (executable && !signal.aborted) {
+      const quota = await readAppServerQuota(executable, version, signal);
+      if (quota || signal.aborted) return quota;
+      if (!existsSync(executable)) cachedCodexExecutable = null;
+    }
   } catch { /* The caller can still show the last available quota record. */ }
   return null;
 }

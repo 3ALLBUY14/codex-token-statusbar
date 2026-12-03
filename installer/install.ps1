@@ -28,10 +28,20 @@ try {
     $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release.json') -Raw | ConvertFrom-Json
     $displayVersion = if ($manifest.displayVersion) { $manifest.displayVersion } else { $manifest.version }
     if (!(Test-Path -LiteralPath (Join-Path $source 'CodexTokenStatusbar.exe'))) { throw '安装文件不完整，请先解压整个安装包。' }
+    if (!$manifest.files -or $manifest.files.Count -eq 0) { throw '安装清单为空或已损坏。' }
+    $sourceFull = [IO.Path]::GetFullPath($source)
+    $expectedSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($file in $manifest.files) {
         $payloadPath = [IO.Path]::GetFullPath((Join-Path $source $file.path))
-        if (!$payloadPath.StartsWith([IO.Path]::GetFullPath($source) + '\', [StringComparison]::OrdinalIgnoreCase)) { throw '安装文件路径无效。' }
+        if (!$payloadPath.StartsWith($sourceFull + '\', [StringComparison]::OrdinalIgnoreCase)) { throw '安装文件路径无效。' }
+        [void]$expectedSet.Add($payloadPath.Substring($sourceFull.Length + 1))
         if ((Get-FileHash -LiteralPath $payloadPath -Algorithm SHA256).Hash -ne $file.sha256) { throw ('安装文件校验失败：' + $file.path) }
+    }
+    if (!$expectedSet.Contains('CodexTokenStatusbar.exe')) { throw '安装清单缺少主程序条目。' }
+    $actualFiles = @(Get-ChildItem -LiteralPath $sourceFull -File -Recurse)
+    foreach ($actual in $actualFiles) {
+        $rel = $actual.FullName.Substring($sourceFull.Length + 1)
+        if (!$expectedSet.Contains($rel)) { throw ('发现未在清单中声明的多余文件：' + $rel) }
     }
     if (!$Silent) {
         Add-Type -AssemblyName System.Windows.Forms
@@ -97,7 +107,9 @@ try {
 
     $exe = Join-Path $InstallRoot 'CodexTokenStatusbar.exe'
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $uninstallArguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + (Join-Path $InstallRoot 'uninstall.ps1') + '"'
+    $uninstallScript = Join-Path $InstallRoot 'uninstall.ps1'
+    $uninstallArguments = '-STA -NoProfile -ExecutionPolicy Bypass -File "' + $uninstallScript + '"'
+    $quietUninstallArguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $uninstallScript + '" -Silent'
     New-StatusbarShortcut $menuShortcut $exe '' $InstallRoot
     $oldUninstallShortcut = Join-Path $identity.Menu '卸载.lnk'
     if (Test-Path -LiteralPath $oldUninstallShortcut) { Remove-Item -LiteralPath $oldUninstallShortcut -Force }
@@ -110,7 +122,7 @@ try {
         DisplayName = $identity.Name; DisplayVersion = $displayVersion; Publisher = 'Codex Token Statusbar Community'
         InstallLocation = $InstallRoot; DisplayIcon = $exe
         UninstallString = '"' + $powershell + '" ' + $uninstallArguments
-        QuietUninstallString = '"' + $powershell + '" ' + $uninstallArguments + ' -Silent'
+        QuietUninstallString = '"' + $powershell + '" ' + $quietUninstallArguments
     }
     foreach ($key in $values.Keys) { New-ItemProperty -Path $identity.Registry -Name $key -Value $values[$key] -PropertyType String -Force | Out-Null }
     foreach ($key in @('NoModify','NoRepair')) { New-ItemProperty -Path $identity.Registry -Name $key -Value 1 -PropertyType DWord -Force | Out-Null }

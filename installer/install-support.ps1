@@ -43,23 +43,45 @@ function Assert-StatusbarTransactionPath([string]$InstallRoot, [string]$Candidat
 
 function Stop-Statusbar([string]$InstallRoot) {
     $exe = Join-Path $InstallRoot 'CodexTokenStatusbar.exe'
-    $processes = Get-Process -Name CodexTokenStatusbar -ErrorAction SilentlyContinue | Where-Object {
+    $helper = Join-Path $InstallRoot 'resources\WindowHelper.exe'
+    $watchScript = Join-Path $InstallRoot 'resources\window-watch.ps1'
+    $targets = New-Object System.Collections.Generic.HashSet[int]
+
+    $processes = @(Get-Process -Name CodexTokenStatusbar -ErrorAction SilentlyContinue | Where-Object {
         [StringComparer]::OrdinalIgnoreCase.Equals($_.Path, $exe)
-    }
+    })
     foreach ($process in $processes) {
+        [void]$targets.Add($process.Id)
         $children = Get-CimInstance Win32_Process -Filter ('ParentProcessId=' + $process.Id) -ErrorAction SilentlyContinue
-        $children | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*window-watch.ps1*' } | ForEach-Object {
-            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-        }
-        $helper = Join-Path $InstallRoot 'resources\WindowHelper.exe'
         $children | Where-Object {
-            $_.Name -eq 'WindowHelper.exe' -and [StringComparer]::OrdinalIgnoreCase.Equals($_.ExecutablePath, $helper)
-        } | ForEach-Object {
-            Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-        }
-        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            ($_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*window-watch.ps1*') -or
+            ($_.Name -eq 'WindowHelper.exe' -and [StringComparer]::OrdinalIgnoreCase.Equals($_.ExecutablePath, $helper))
+        } | ForEach-Object { [void]$targets.Add([int]$_.ProcessId) }
     }
-    Start-Sleep -Milliseconds 300
+
+    # Also clean orphaned helper processes locking files inside this install root.
+    $orphans = Get-CimInstance Win32_Process -Filter "Name='WindowHelper.exe' OR Name='powershell.exe'" -ErrorAction SilentlyContinue
+    foreach ($proc in $orphans) {
+        if ($proc.Name -eq 'WindowHelper.exe' -and [StringComparer]::OrdinalIgnoreCase.Equals($proc.ExecutablePath, $helper)) {
+            [void]$targets.Add([int]$proc.ProcessId)
+        } elseif ($proc.Name -eq 'powershell.exe' -and $proc.CommandLine -and $proc.CommandLine.IndexOf($watchScript, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            [void]$targets.Add([int]$proc.ProcessId)
+        }
+    }
+
+    foreach ($pidToStop in $targets) {
+        Stop-Process -Id $pidToStop -Force -ErrorAction SilentlyContinue
+    }
+
+    $deadline = [DateTime]::UtcNow.AddSeconds(5)
+    while ($targets.Count -gt 0 -and [DateTime]::UtcNow -lt $deadline) {
+        $alive = @()
+        foreach ($pidToCheck in $targets) {
+            if (Get-Process -Id $pidToCheck -ErrorAction SilentlyContinue) { $alive += $pidToCheck }
+        }
+        if ($alive.Count -eq 0) { break }
+        Start-Sleep -Milliseconds 150
+    }
 }
 
 function New-StatusbarShortcut([string]$Filename, [string]$Target, [string]$Arguments, [string]$WorkingDirectory) {

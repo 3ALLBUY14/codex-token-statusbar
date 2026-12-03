@@ -116,7 +116,7 @@ async function checkUsage({ overlay, win, settings, state, setFixture, artifactD
     win.showInactive();
     await win.webContents.executeJavaScript("document.getElementById('tab-requests').focus(); document.getElementById('tab-requests').click()");
     await pause(180);
-    result.requestPage = await win.webContents.executeJavaScript("document.querySelectorAll('.request-row').length === 20 && document.getElementById('request-page').textContent === '1 / 2 页' && document.getElementById('request-records').innerText.includes('1.20 s')");
+    result.requestPage = await win.webContents.executeJavaScript("document.querySelectorAll('.request-row').length === 20 && document.getElementById('request-page').textContent === '1 / 2 页' && document.getElementById('request-records').innerText.includes('1.20s')");
     await win.webContents.executeJavaScript("document.getElementById('request-next').click()");
     await pause(150);
     result.requestPagination = await win.webContents.executeJavaScript("document.querySelectorAll('.request-row').length === 2 && document.querySelector('.request-row td:last-child').title === '未记录'");
@@ -169,6 +169,16 @@ async function checkUsage({ overlay, win, settings, state, setFixture, artifactD
       assert.ok(layout.fits); assert.equal(layout.rows, 2); result.layouts.push({ width, ...layout });
       fs.writeFileSync(path.join(artifactDirectory, `usage-settings-${width}.png`), (await win.webContents.capturePage(undefined, { stayAwake: true })).toPNG());
     }
+    const otherChat = structuredClone(switched);
+    otherChat.selection = { ...otherChat.selection, threadId: '00000000-0000-0000-0000-000000000002' };
+    otherChat.session = { ...otherChat.session, threadId: '00000000-0000-0000-0000-000000000002' };
+    await overlay.webContents.executeJavaScript("document.getElementById('tab-activity').click(); const s=document.getElementById('activity-scope'); s.value='all'; s.dispatchEvent(new Event('change'));");
+    setFixture(otherChat); await pause(150);
+    result.globalActivityPreservedOnChatSwitch = await overlay.webContents.executeJavaScript("document.getElementById('tab-activity').getAttribute('aria-selected') === 'true' && document.getElementById('activity-scope').value === 'all'");
+    await overlay.webContents.executeJavaScript("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));");
+    result.escapeClosesDetails = await overlay.webContents.executeJavaScript("!document.getElementById('details').classList.contains('open')");
+    await overlay.webContents.executeJavaScript("document.querySelector('[data-action=details]').click(); document.getElementById('tab-models').click();");
+    setFixture(fixture); await pause(120);
     const empty = structuredClone(fixture); empty.session = null; empty.selection.threadId = null; empty.selection.mode = 'empty'; setFixture(empty); await pause(150);
     result.emptyClears = await win.webContents.executeJavaScript("document.getElementById('settings-usage-details').innerText.includes('尚无') && !document.getElementById('settings-usage-details').innerText.includes('子代理模型')");
     result.modelEmptyClears = await overlay.webContents.executeJavaScript("document.getElementById('model-picker').children.length===0 && document.getElementById('model-total').textContent==='—' && document.getElementById('overview-panel').hidden===false");

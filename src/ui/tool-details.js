@@ -3,6 +3,12 @@
   const $ = id => document.getElementById(id);
   const count = value => Number.isFinite(value) ? value.toLocaleString('zh-CN') : '—';
   const duration = value => Number.isFinite(value) ? `${(value / 1000).toFixed(1)}s` : '未记录';
+  const pad2 = n => String(n).padStart(2, '0');
+  const formatStamp = value => {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '时间未记录';
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+  };
   const text = (element, value) => { if (element.textContent !== value) element.textContent = value; };
   let state, signature = '', context = '', page = 0;
   const PAGE_SIZE = 20;
@@ -25,7 +31,7 @@
       const status = row.querySelector('span'); status.classList.toggle('failed', record.status === 'failed');
       status.classList.toggle('running', running);
       text(status, running ? '执行中' : record.status === 'failed' ? '失败' : '已完成');
-      const timestamp = record.timestamp ? new Date(record.timestamp).toLocaleString('zh-CN', { hour12: false }) : '时间未记录';
+      const timestamp = record.timestamp ? formatStamp(record.timestamp) : '时间未记录';
       const elapsed = record.timestamp ? Math.max(0, Date.now() - Date.parse(record.timestamp)) : null;
       text(row.querySelector('p'), running ? `开始于 ${timestamp} · 已运行 ${duration(elapsed)}` : `${timestamp} · 耗时 ${duration(record.durationMs)}${record.exitCode !== null && record.exitCode !== undefined ? ' · 退出码 ' + record.exitCode : ''}`);
       if (target.children[index] !== row) target.insertBefore(row, target.children[index] ?? null);

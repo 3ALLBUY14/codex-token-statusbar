@@ -20,7 +20,7 @@ async function packageApp() {
     dir: root, name: 'CodexTokenStatusbar', platform: 'win32', arch: 'x64', out: path.join(root, 'dist'), overwrite: true, asar: true,
     icon: path.join(root, require('../package.json').appIcon + '.ico'),
     electronZipDir: path.join(root, 'artifacts'), extraResource: [path.join(root, 'scripts', 'window-watch.ps1'), helper],
-    ignore: /^\/(dist|release|installer|test|artifacts|docs|native|scripts|third_party|宣传片|\.github|\.git|node_modules\/\.cache)(\/|$)/,
+    ignore: /^\/(dist|release|installer|test|artifacts|docs|native|scripts|third_party|宣传片|\.github|\.git|node_modules\/\.cache|src\/smoke-runner\.cjs)(\/|$)/,
   });
   const report = await slimLocales(output[0]);
   await fs.writeFile(path.join(root, 'artifacts', 'package-size-report.json'), JSON.stringify(report, null, 2));

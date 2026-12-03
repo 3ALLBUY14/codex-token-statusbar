@@ -2,7 +2,10 @@
 (() => {
   const $ = id => document.getElementById(id);
   const format = value => Number.isFinite(value) ? value.toLocaleString('zh-CN') : '未记录';
-  const time = value => Number.isFinite(value) ? `${(value / 1000).toFixed(2)} s` : '未记录';
+  const time = value => Number.isFinite(value) ? `${(value / 1000).toFixed(2)}s` : '未记录';
+  const pad2 = n => String(n).padStart(2, '0');
+  const shortStamp = date => `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+  const fullStamp = date => `${date.getFullYear()}-${shortStamp(date)}`;
   let state, active = false, threadId, page = 0, generation = 0, signature = '';
   let expandedId = null;
   const inSettings = document.body.classList.contains('settings-page');
@@ -17,7 +20,7 @@
     <div class="request-controls">
       <label for="request-model">模型</label>
       <select id="request-model"><option value="">全部模型</option></select>
-      ${inSettings ? dateFilter : '<button class="action-button request-filter-link" id="request-open-filters">日期筛选…</button>'}
+      ${inSettings ? dateFilter : '<button class="action-button request-filter-link" id="request-open-filters">按日期筛选</button>'}
     </div>
     <div class="request-toolbar">
       <p id="request-status" role="status"></p>
@@ -63,8 +66,8 @@
       model.type = 'button';
       model.dataset.requestId = record.id;
       const date = record.timestamp ? new Date(record.timestamp) : null;
-      const stamp = node('time', date ? date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '时间未记录');
-      if (date) { stamp.dateTime = record.timestamp; stamp.title = date.toLocaleString('zh-CN', { hour12: false }); }
+      const stamp = node('time', date ? shortStamp(date) : '时间未记录');
+      if (date) { stamp.dateTime = record.timestamp; stamp.title = fullStamp(date); }
       const identity = node('div', undefined, 'request-identity');
       identity.append(model, stamp);
       row.insertCell().append(identity);

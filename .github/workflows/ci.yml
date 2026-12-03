@@ -10,22 +10,58 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: 测试
+  test-linux:
+    name: Linux 单元测试
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
 
       - name: 安装依赖
         run: npm ci
+
+      - name: 运行测试
+        run: npm test
+
+  test-windows:
+    name: Windows 原生编译与校验
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 编译 C# 原生窗口助手
+        run: npm run build:helper
+
+      - name: PowerShell 脚本语法校验
+        shell: powershell
+        run: |
+          $errors = @()
+          foreach ($file in @('installer/install.ps1', 'installer/install-support.ps1', 'installer/uninstall.ps1', 'scripts/build-release.ps1', 'scripts/window-watch.ps1')) {
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$parseErrors)
+            if ($parseErrors -and $parseErrors.Count -gt 0) {
+              $errors += "$file : $($parseErrors[0].Message)"
+            }
+          }
+          if ($errors.Count -gt 0) { throw ($errors -join "`n") }
 
       - name: 运行测试
         run: npm test

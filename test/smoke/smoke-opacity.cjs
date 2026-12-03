@@ -29,6 +29,9 @@ async function checkOpacity({ overlay, settingsWindow, settings, publish, artifa
     await view('document.getElementById("bar").classList.add("pointer-near")'); await pause(250);
     await expectOpacity(0.2);
     await view('document.getElementById("bar").classList.remove("pointer-near")');
+    await view('(() => { const b = document.getElementById("bar"); b.dispatchEvent(new MouseEvent("mouseenter")); })()'); await pause(150);
+    const defaultNoHoverFade = await view('!document.getElementById("bar").classList.contains("pointer-near")');
+    assert.equal(defaultNoHoverFade, true);
     await input(65); await ui('document.getElementById("opacity").dispatchEvent(new Event("change",{bubbles:true})); document.getElementById("opacity").blur()'); await pause(300);
     assert.equal(new SettingsStore(path.dirname(settings.filename)).value.opacity, 0.65);
     await expectOpacity(0.65);

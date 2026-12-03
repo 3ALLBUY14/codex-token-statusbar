@@ -65,6 +65,15 @@ test('a failed save leaves both committed settings and memory unchanged', t => {
   assert.equal(new SettingsStore(directory).value.scale, 1.15);
 });
 
+test('hoverFade defaults to false and persists boolean updates', t => {
+  const { directory, store } = temporaryStore(t);
+  assert.equal(store.value.hoverFade, false);
+  store.update({ hoverFade: true });
+  assert.equal(new SettingsStore(directory).value.hoverFade, true);
+  store.update({ hoverFade: 'invalid' });
+  assert.equal(store.value.hoverFade, true);
+});
+
 test('permission errors on rename remain visible to the caller', t => {
   const { store } = temporaryStore(t);
   t.mock.method(fs, 'renameSync', () => { throw Object.assign(new Error('Access denied'), { code: 'EPERM' }); });

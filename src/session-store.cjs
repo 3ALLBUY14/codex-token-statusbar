@@ -9,7 +9,7 @@ const { SessionAccumulator, JsonlDecoder, emptyUsage, localDay } = require('./me
 const { UUID } = require('./codex-ipc.cjs');
 const { StatisticsCache, fingerprint } = require('./statistics-cache.cjs');
 const { ResponseLedger, buildUsageIndex, accountingFor, activityFor, requestPage } = require('./response-usage.cjs');
-const CACHE_VERSION = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'metrics.cjs'))).update(fs.readFileSync(path.join(__dirname, 'response-usage.cjs'))).update('snapshot-v2:' + Intl.DateTimeFormat().resolvedOptions().timeZone).digest('hex');
+const CACHE_VERSION = require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'metrics.cjs'))).update(fs.readFileSync(path.join(__dirname, 'response-usage.cjs'))).update('snapshot-v3:' + Intl.DateTimeFormat().resolvedOptions().timeZone).digest('hex');
 
 const CHUNK = 256 * 1024;
 const MAX_PASS_BYTES = 64 * 1024 * 1024;
@@ -43,6 +43,7 @@ class FileTail {
           this.decoder.skippedLines = saved.skippedLines;
           Object.assign(this.accumulator, { id: saved.snapshot.threadId, parentId: saved.parentId ?? null, model: saved.snapshot.model, source: saved.isRootDesktop ? 'desktop' : null, totals: saved.snapshot.totals, hasUsage: saved.snapshot.hasUsage, accountingWarning: saved.snapshot.accountingWarning, usageIncomplete: saved.snapshot.usageIncomplete, daily: new Map(saved.daily) });
           this.accumulator.quota = saved.quota ?? null;
+          if (saved.ledger) this.ledger.restoreState(saved.ledger);
           return { consumed: 0, pending: false, error: null, cacheHit: true };
         }
         // A snapshot cannot resume parsing. Rebuild only the changed file.
@@ -89,10 +90,9 @@ class FileTail {
   }
   checkpoint() {
     if (this.saved && this.complete) return this.saved;
-    // Response identities must be replayed for cross-file deduplication.
-    if (this.ledger.records.size || this.ledger.invalid || this.ledger.limited) return null;
+    if (this.ledger.invalid || this.ledger.limited || this.ledger.records.size > 5000) return null;
     if (!this.complete || !this.fingerprint || this.accumulator.activeTurn || !UUID.test(this.accumulator.id ?? '')) return null;
-    return { size: this.offset, mtimeMs: this.mtimeMs, identity: this.identity, fingerprint: this.fingerprint, snapshot: this.snapshot(), quota: this.accumulator.quota, parentId: this.accumulator.parentId, isRootDesktop: this.accumulator.isRootDesktop, daily: [...this.accumulator.daily], skippedLines: this.decoder.skippedLines };
+    return { size: this.offset, mtimeMs: this.mtimeMs, identity: this.identity, fingerprint: this.fingerprint, snapshot: this.snapshot(), quota: this.accumulator.quota, parentId: this.accumulator.parentId, isRootDesktop: this.accumulator.isRootDesktop, daily: [...this.accumulator.daily], skippedLines: this.decoder.skippedLines, ledger: this.ledger.exportState() };
   }
 }
 
@@ -185,6 +185,14 @@ class SessionStore extends EventEmitter {
           if (failedDirectories.some(directory => filename.startsWith(directory + path.sep))) continue;
           this.files.delete(filename); this.cacheDirty = true;
           this.fileErrors.delete(filename);
+        }
+        const activeIds = new Set();
+        for (const tail of this.files.values()) {
+          if (tail.accumulator.id) activeIds.add(tail.accumulator.id);
+          for (const rec of tail.ledger.records.values()) activeIds.add(rec.thread);
+        }
+        for (const knownId of this.cumulativeTotals.keys()) {
+          if (!activeIds.has(knownId)) this.cumulativeTotals.delete(knownId);
         }
         this.lastDiscovery = Date.now();
       } else present = new Set([...this.dirty].filter(filename => this.files.has(filename)));

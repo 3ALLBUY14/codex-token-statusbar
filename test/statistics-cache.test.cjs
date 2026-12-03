@@ -73,6 +73,35 @@ test('corrupt caches fall back to logs, source directories stay isolated, and de
   await fs.unlink(f.file); const deleted = f.create(); await deleted.scan(); assert.equal(deleted.snapshot().session, null);
 });
 
+test('response-format logs cache and restore cross-file deduplicated totals', async t => {
+  const f = await fixture(t);
+  const responseFile = path.join(f.home, 'sessions', 'modern.jsonl');
+  const modernId = '00000000-0000-0000-0000-000000000099';
+  const payload = event('session_meta', { id: modernId, source: 'desktop' }) +
+    event('token_usage_record', {
+      thread_id: modernId, response_id: 'resp-1', turn_id: 'turn-1', model: 'gpt-5-codex',
+      usage: { input_tokens: 400, cached_input_tokens: 200, output_tokens: 50, reasoning_output_tokens: 10, total_tokens: 450 },
+      duration_ms: 1200, time_to_first_token_ms: 300,
+    });
+  await fs.writeFile(responseFile, payload);
+  await fs.utimes(responseFile, new Date('2026-10-15T02:00:00Z'), new Date('2026-10-15T02:00:00Z'));
+
+  const cold = f.create(); await cold.scan(); await cold.flushCache();
+  const expected = cold.snapshot({ pinnedThreadId: modernId });
+  cold.stop();
+
+  const warm = f.create(); await warm.scan();
+  assert.equal(warm.cacheHits, 2);
+  const restored = warm.snapshot({ pinnedThreadId: modernId });
+  assert.equal(restored.session.totals.total_tokens, 450);
+  assert.equal(restored.session.accounting.method, 'response');
+  assert.equal(restored.session.accounting.requests, 1);
+  assert.deepEqual(restored.session.accounting.byModel, expected.session.accounting.byModel);
+  const page = warm.modelRequests(modernId, {});
+  assert.equal(page.records.length, 1);
+  assert.equal(page.records[0].model, 'gpt-5-codex');
+});
+
 test('active turns are never checkpointed and cache write failures do not affect statistics', async t => {
   const f = await fixture(t);
   await fs.appendFile(f.file, event('event_msg', { type: 'task_started', turn_id: 'running' }));

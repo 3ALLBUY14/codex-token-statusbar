@@ -16,7 +16,7 @@ try {
     $displayVersion = if ($metadata.displayVersion) { $metadata.displayVersion } else { $version }
     $testedCodex = '26.1120.5083.0'
     if ($displayVersion -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'Invalid display version.' }
-    if (!$SkipPackage) { & npm.cmd run package -- --electron-zip-dir=artifacts; if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' } }
+    if (!$SkipPackage) { & npm.cmd run package; if ($LASTEXITCODE -ne 0) { throw 'Packaging failed.' } }
     $package = Join-Path $root 'dist\CodexTokenStatusbar-win32-x64'
     if (!(Test-Path -LiteralPath (Join-Path $package 'CodexTokenStatusbar.exe'))) { throw 'Packaged app is missing.' }
     $releaseRoot = Join-Path $root 'release'
@@ -49,7 +49,7 @@ Codex Token 状态条 $displayVersion — Windows x64
 2. 双击「安装.cmd」，选择开机启动、桌面快捷方式，然后点击「安装并启动」。
 3. 打开 Codex 桌面版，进入聊天，浮条默认显示在窗口右上方。
 
-使用：鼠标进入浮条时自动半透明；点击 C 展开/收起明细；点击齿轮进入设置。
+使用：点击 C 展开/收起明细；点击齿轮进入设置；可在外观设置按需开启“悬停避让”。
 第三方桌面默认启用加强置顶；在其他应用上仍要显示时，勾选“切换到其他应用时仍显示”。
 设置 → 贴靠与位置：启用“跟随窗口贴靠”，可选“标题栏内”或“输入框附近”。
 标题栏自动避开菜单和窗口按钮、适应栏高，明细向下展开；输入框模式优先下方，空间不足放上方。
@@ -72,7 +72,7 @@ C → 总览 → 用量来源与模型，或设置 → 聊天范围，可切换�
 更新：退出旧便携版状态条后，重新运行新包里的「安装.cmd」。显示偏好会保留。
 安装版可以直接重新安装更新；安装器会验证新文件并在失败时恢复旧版，保留原来的快捷方式选择。
 卸载：Windows「设置 → 应用」里卸载。
-开机启动可在 Windows「设置 → 应用 → 启动」关闭，或重新安装时取消勾选。
+开机启动可在设置 → 贴靠与位置、系统托盘菜单或 Windows「设置 → 应用 → 启动」随时开关。
 
 无需管理员权限、Node.js 或 Python。
 支持 Windows 10/11 x64；已实测 Codex Desktop $testedCodex。
@@ -87,7 +87,8 @@ Token 等统计来自本机 Codex 日志。官方额度查询需要登录 Codex 
     })
     @{ version = $version; displayVersion = $displayVersion; architecture = 'x64'; testedCodex = $testedCodex; files = $files } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $workRelease 'release.json') -Encoding UTF8
     $workZip = Join-Path $staging ($releaseName + '.zip')
-    Compress-Archive -LiteralPath $workRelease -DestinationPath $workZip -CompressionLevel Optimal
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($workRelease, $workZip, [IO.Compression.CompressionLevel]::Optimal, $true, [Text.UTF8Encoding]::new($false))
     (Get-StatusbarSha256 $workZip) + '  ' + [IO.Path]::GetFileName($zip) | Set-Content -LiteralPath ($workZip + '.sha256') -Encoding ASCII
     Move-Item -LiteralPath $workRelease -Destination $release
     Move-Item -LiteralPath ($workZip + '.sha256') -Destination $sha

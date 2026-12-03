@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SessionAccumulator, JsonlDecoder, averageSpeed, contextStatus } = require('../src/metrics.cjs');
+const { SessionAccumulator, JsonlDecoder, averageSpeed, speedStatus, contextStatus } = require('../src/metrics.cjs');
 const id = '00000000-0000-0000-0000-000000000001';
 const timestamp = '2026-10-02T03:00:00.000Z';
 const event = payload => ({ type: 'event_msg', timestamp, payload });
@@ -275,4 +275,15 @@ test('malformed and negative usage does not overwrite known metrics', () => {
   result.processEvent(count(total(-1, 10), total(1, 10)));
   assert.equal(result.totals.total_tokens, 110);
   assert.equal(result.malformedLines, 1);
+});
+
+test('speedStatus classifies turn average speed into four color tiers', () => {
+  assert.deepEqual(speedStatus(60), { level: 'fast', label: '流畅', tone: 'teal' });
+  assert.deepEqual(speedStatus(59.9), { level: 'normal', label: '正常', tone: 'blue' });
+  assert.deepEqual(speedStatus(25), { level: 'normal', label: '正常', tone: 'blue' });
+  assert.deepEqual(speedStatus(24.9), { level: 'slow', label: '偏慢', tone: 'amber' });
+  assert.deepEqual(speedStatus(10), { level: 'slow', label: '偏慢', tone: 'amber' });
+  assert.deepEqual(speedStatus(9.9), { level: 'stalled', label: '极慢', tone: 'rose' });
+  assert.deepEqual(speedStatus(null), { level: 'unknown', label: null, tone: 'blue' });
+  assert.deepEqual(speedStatus(-1), { level: 'unknown', label: null, tone: 'blue' });
 });

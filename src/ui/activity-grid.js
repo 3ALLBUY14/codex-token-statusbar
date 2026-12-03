@@ -186,8 +186,8 @@
     const tones = new Map(entries.map(([model], index) => [model, /未记录|未归属/.test(model) ? 'muted' : palette[index % palette.length]]));
     const cards = node('div', undefined, 'monitor-kpis activity-heading');
     cards.append(metricTile(`${period}用量`, count(data.total), 'Token', 'blue', 'stack'),
-      metricTile('活跃日', `${data.active} 个`, null, 'teal', 'bars'),
-      metricTile('单日峰值', peak.tokens ? count(peak.tokens) : '—', peak.tokens ? peak.date.slice(5) : null, 'violet', 'bolt'));
+      metricTile('活跃日', `${data.active} 个`, `共 ${data.days.length} 天`, 'teal', 'bars'),
+      metricTile('单日峰值', peak.tokens ? count(peak.tokens) : '—', peak.tokens ? peak.date.slice(5) : '无记录', 'violet', 'bolt'));
     const plot = node('section', undefined, 'monitor-section');
     const surface = node('div', undefined, year ? 'activity-surface' : 'activity-surface activity-surface-trend');
     const heading = node('div', undefined, 'activity-plot-heading');

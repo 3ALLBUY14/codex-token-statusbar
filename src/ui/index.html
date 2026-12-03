@@ -38,9 +38,10 @@
       <nav class="detail-page-tabs" role="tablist" aria-label="用量视图">
         <button id="tab-overview" role="tab" aria-selected="true" aria-controls="overview-panel"><i class="ui-icon" data-icon="gauge" aria-hidden="true"></i>总览</button>
         <button id="tab-activity" role="tab" aria-selected="false" tabindex="-1" aria-controls="activity-panel"><i class="ui-icon" data-icon="bars" aria-hidden="true"></i>用量</button>
-        <button id="tab-models" role="tab" aria-selected="false" tabindex="-1" aria-controls="models-panel"><i class="ui-icon" data-icon="stack" aria-hidden="true"></i><span id="model-tab-label">模型</span></button>
+        <button id="tab-models" role="tab" aria-selected="false" tabindex="-1" aria-controls="models-panel"><i class="ui-icon" data-icon="stack" aria-hidden="true"></i><span id="model-tab-label">模型</span><span class="tab-count" id="model-count" hidden></span></button>
         <button id="tab-requests" role="tab" aria-selected="false" tabindex="-1" aria-controls="requests-panel"><i class="ui-icon" data-icon="list" aria-hidden="true"></i>请求</button>
       </nav>
+      <div class="detail-body" id="detail-body">
       <div id="overview-panel" role="tabpanel" aria-labelledby="tab-overview">
       <div class="monitor-kpis overview-kpis" aria-label="关键指标">
         <div class="monitor-tile" data-tone="blue"><span>上轮均速<i class="ui-icon" data-icon="gauge" aria-hidden="true"></i></span><strong id="speed-detail">—</strong></div>
@@ -106,12 +107,12 @@
         <p class="model-page-meta" id="model-page-meta"></p>
         <p class="settings-note" id="model-page-empty" hidden>当前聊天尚无可展示的模型记录。</p>
         <div class="monitor-kpis model-kpis" id="model-page-numbers" role="tabpanel" aria-label="选中模型用量">
-          <div data-tone="teal"><span class="semantic-key">模型累计</span><strong id="model-total">—</strong></div>
-          <div data-tone="amber"><span class="semantic-key">输入 Token</span><strong id="model-input">—</strong></div>
-          <div data-tone="blue"><span class="semantic-key">缓存输入 <small>计入输入</small></span><strong id="model-cached">—</strong></div>
-          <div data-tone="teal"><span class="semantic-key">输出 Token</span><strong id="model-output">—</strong></div>
+          <div data-tone="blue"><span class="semantic-key">模型累计</span><strong id="model-total">—</strong></div>
+          <div data-tone="blue"><span class="semantic-key">输入 Token</span><strong id="model-input">—</strong></div>
+          <div data-tone="teal"><span class="semantic-key">缓存输入 <small>计入输入</small></span><strong id="model-cached">—</strong></div>
+          <div data-tone="amber"><span class="semantic-key">输出 Token</span><strong id="model-output">—</strong></div>
           <div data-tone="violet"><span class="semantic-key">推理输出 <small>计入输出</small></span><strong id="model-reasoning">—</strong></div>
-          <div data-tone="blue"><span class="semantic-key">已记录请求</span><strong id="model-requests">—</strong></div>
+          <div data-tone="teal"><span class="semantic-key">已记录请求</span><strong id="model-requests">—</strong></div>
         </div>
       </div>
       <div id="activity-panel" role="tabpanel" aria-labelledby="tab-activity" hidden>
@@ -126,7 +127,8 @@
         <div id="activity-chart"></div>
       </div>
       <div id="requests-panel" role="tabpanel" aria-labelledby="tab-requests" hidden><div id="request-view"></div></div>
-      <div class="detail-footer"><span id="updated">只读本地日志</span><button class="btn" data-action="settings">偏好设置</button></div>
+      </div>
+      <div class="detail-footer"><span id="updated">只读本地日志</span><button type="button" class="btn footer-settings-btn" data-action="settings">⚙ 偏好设置</button></div>
     </section>
   </main>
   <script src="snapshot-guard.js"></script>

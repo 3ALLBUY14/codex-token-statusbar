@@ -1,7 +1,7 @@
 {
   "name": "codex-token-statusbar",
-  "version": "3.0.0",
-  "displayVersion": "V3",
+  "version": "3.1.0",
+  "displayVersion": "V3.1",
   "private": true,
   "description": "Windows status bar for Codex Desktop with local token statistics, context breakdown and official account quotas.",
   "appIcon": "assets/icons/pulse",

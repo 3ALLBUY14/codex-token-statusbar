@@ -10,7 +10,7 @@ const DEFAULTS = Object.freeze({
   theme: 'system', placement: 'top-right', scale: 1, opacity: 1, alwaysVisible: false,
   showSpeed: true, showContext: true, showTtft: false, showSession: true, showTurn: false, metricOrder: defaultOrder,
   showToday: false, showCache: false, showTools: false, pinnedThreadId: null, contextOverride: null,
-  offsetX: 0, offsetY: 0, allowDrag: false, hideLabels: false,
+  offsetX: 0, offsetY: 0, allowDrag: false, hideLabels: false, hoverFade: false,
   rememberDisplayPositions: true, displayPositions: [], desktopCompatibility: true, dockToComposer: false, composerAlignment: 'center', dockTarget: 'composer',
   updateMode: 'badge', lastNotifiedRelease: null,
 });
@@ -18,7 +18,7 @@ const DEFAULTS = Object.freeze({
 function cleanSettings(input, previous = DEFAULTS) {
   const result = { ...previous };
   if (!input || typeof input !== 'object') return result;
-  for (const key of [...metrics.map(metric => metric.setting), 'alwaysVisible', 'allowDrag', 'hideLabels', 'rememberDisplayPositions', 'desktopCompatibility', 'dockToComposer']) {
+  for (const key of [...metrics.map(metric => metric.setting), 'alwaysVisible', 'allowDrag', 'hideLabels', 'hoverFade', 'rememberDisplayPositions', 'desktopCompatibility', 'dockToComposer']) {
     if (typeof input[key] === 'boolean') result[key] = input[key];
   }
   if (['system', 'dark', 'light'].includes(input.theme)) result.theme = input.theme;

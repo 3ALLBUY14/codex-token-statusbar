@@ -13,12 +13,26 @@ const updateNotes = {
 };
 const viewTitles = { display: '浮条外观', metrics: '浮条指标', position: '贴靠与位置', chat: '聊天与上下文', tools: '工具记录', requests: '模型请求', diagnostics: '运行诊断' };
 const wideSettings = matchMedia('(min-width: 620px)');
-const updateOrientation = () => document.querySelector('.settings-tabs').setAttribute('aria-orientation', wideSettings.matches ? 'vertical' : 'horizontal');
-wideSettings.addEventListener('change', updateOrientation);
-updateOrientation();
+const settingsLinksNav = document.querySelector('.settings-links');
+const settingsWorkspace = document.querySelector('.settings-workspace');
+const settingsMain = document.querySelector('.settings-main');
+const settingsActionsFooter = document.querySelector('.settings-actions');
+const updateLayoutMode = () => {
+  const wide = wideSettings.matches;
+  document.querySelector('.settings-tabs').setAttribute('aria-orientation', wide ? 'vertical' : 'horizontal');
+  if (settingsLinksNav) {
+    if (wide) {
+      if (settingsLinksNav.parentElement !== settingsWorkspace) settingsWorkspace.insertBefore(settingsLinksNav, settingsActionsFooter);
+    } else if (settingsLinksNav.parentElement !== settingsMain) {
+      settingsMain.append(settingsLinksNav);
+    }
+  }
+};
+wideSettings.addEventListener('change', updateLayoutMode);
+updateLayoutMode();
 const previewSamples = {
-  speed: ['均速', '28.4 t/s'], context: ['上下文', '44.3%'], ttft: ['首 Token', '2.0s'],
-  session: ['会话', '1.84M'], turn: ['本轮', '86.4K'], today: ['今日', '6.28M'], cache: ['缓存', '79%'], tools: ['工具', '17'],
+  speed: ['均速', '≈28.4', 't/s', 'speed-value'], context: ['上下文', '44.3%', '', 'ok'], ttft: ['首 Token', '2.0s', '', ''],
+  session: ['会话', '1.84M', '', ''], turn: ['上轮', '86.4K', '', ''], today: ['今日', '6.28M', '', ''], cache: ['缓存', '79%', '', ''], tools: ['工具', '17', '', ''],
 };
 let lastPreview = '';
 const preferenceChoices = [...document.querySelectorAll('[data-choice-for]')];
@@ -48,18 +62,25 @@ function renderAppearance(settings) {
   if (lastPreview === shown.join(',')) return;
   lastPreview = shown.join(',');
   const metrics = shown.map(id => {
+    const [labelText, valueText, unitText, toneClass] = previewSamples[id];
     const metric = document.createElement('span'), label = document.createElement('small'), value = document.createElement('b');
-    label.textContent = previewSamples[id][0];
-    value.textContent = previewSamples[id][1];
+    label.textContent = labelText;
+    value.textContent = valueText;
+    if (toneClass) value.className = toneClass;
     metric.append(label);
     if (id === 'context') {
       const ring = document.createElement('i');
       ring.className = 'context-ring ok';
-      ring.style.setProperty('--context-fill', previewSamples.context[1]);
+      ring.style.setProperty('--context-fill', valueText);
       ring.setAttribute('aria-hidden', 'true');
       metric.append(ring);
     }
     metric.append(value);
+    if (unitText) {
+      const unit = document.createElement('em');
+      unit.textContent = unitText;
+      metric.append(unit);
+    }
     return metric;
   });
   $('appearance-metrics').replaceChildren(...metrics);
@@ -144,10 +165,16 @@ async function moveMetric(id, target) {
   });
 }
 const labels = { following: '跟随当前聊天', recent: '当前聊天未绑定，显示最近活跃聊天', pinned: '已锁定聊天', ambiguous: '多个窗口或同名聊天，请选择聊天', empty: '当前页面暂无本地聊天数据', unbound: '等待首次聊天记录' };
+const readOnlyPanes = new Set(['tools', 'requests', 'diagnostics']);
 function showPane(name) {
   if (!Object.hasOwn(viewTitles, name)) return;
   pane = name;
   $('settings-pane-title').textContent = viewTitles[name];
+  if (readOnlyPanes.has(name) && $('save-feedback').dataset.state === 'saved') {
+    clearTimeout(saveTimer);
+    $('save-feedback').dataset.state = 'idle';
+    $('save-status').textContent = '更改会自动保存';
+  }
   for (const button of document.querySelectorAll('[data-tab]')) { const selected = button.dataset.tab === name; button.setAttribute('aria-selected', String(selected)); button.tabIndex = selected ? 0 : -1; }
   for (const panel of document.querySelectorAll('[data-pane]')) panel.hidden = panel.dataset.pane !== name;
   api.toolInterest(name === 'tools');
@@ -223,6 +250,17 @@ api.onSnapshot(state => {
   $('composer-alignment').disabled = !state.settings.dockToComposer;
   $('dock-target').disabled = !state.settings.dockToComposer;
   for (const key of ['placement', 'allowDrag', 'offsetX', 'offsetY', 'alwaysVisible', 'rememberDisplayPositions']) document.querySelector(`[data-setting="${key}"]`).disabled = state.settings.dockToComposer;
+  const autostartInput = $('autostart');
+  if (autostartInput) {
+    const startup = state.runtime?.autostart ?? { supported: false, enabled: false, matchesCurrent: true };
+    autostartInput.disabled = !startup.supported;
+    if (autostartInput !== document.activeElement) autostartInput.checked = Boolean(startup.enabled);
+    $('autostart-note').textContent = !startup.supported
+      ? '当前环境不支持管理 Windows 开机启动。'
+      : startup.enabled && !startup.matchesCurrent
+        ? '已存在其他路径的开机启动项；重新开启可更新为当前程序路径。'
+        : '在 Windows 启动文件夹同步快捷方式，也可在托盘菜单切换。';
+  }
   const titlebar = state.settings.dockTarget === 'titlebar';
   const docking = { titlebar: '已贴靠标题栏内，明细向下展开', below: '已贴靠输入框下方', above: '下方空间不足，已贴靠上方', waiting: `等待识别${titlebar ? '标题栏空白区域' : '输入框'}，浮条暂时隐藏`, 'host-hidden': 'Codex 不在前台，贴靠浮条已隐藏' };
   $('composer-note').textContent = state.settings.dockToComposer ? `${docking[state.runtime?.composerDock] ?? '正在识别贴靠区域'}。关闭贴靠可恢复自由浮动。` : '标题栏内向下展开，输入框附近随空间调整位置。';
@@ -312,9 +350,15 @@ for (const link of document.querySelectorAll('.settings-links a')) {
 $('refresh').addEventListener('click', () => api.refresh());
 $('restore-position').addEventListener('click', () => { void saveAction(() => api.restorePosition()); });
 $('quit').addEventListener('click', () => api.quit());
+$('autostart')?.addEventListener('change', async event => {
+  const input = event.target, enabled = input.checked;
+  resetPatch = null; $('undo-reset').hidden = true; $('reset-message').textContent = '';
+  const saved = await saveAction(() => api.setAutostart(enabled));
+  if (!saved) input.checked = Boolean(current?.runtime?.autostart?.enabled);
+});
 $('reset').addEventListener('click', async () => {
   if (!current) return;
-  const defaults = { theme: 'system', scale: 1, opacity: 1, showSpeed: true, showContext: true, showTtft: false, showSession: true, showTurn: false, showToday: false, showCache: false, showTools: false, hideLabels: false, metricOrder: MetricOptions.defaultOrder };
+  const defaults = { theme: 'system', scale: 1, opacity: 1, showSpeed: true, showContext: true, showTtft: false, showSession: true, showTurn: false, showToday: false, showCache: false, showTools: false, hideLabels: false, hoverFade: false, metricOrder: MetricOptions.defaultOrder };
   const previous = Object.fromEntries(Object.keys(defaults).map(key => [key, current.settings[key]]));
   if (await save(defaults)) { resetPatch = previous; $('undo-reset').hidden = false; $('reset-message').textContent = '显示项已恢复默认，聊天锁定、窗口容量和浮条位置保留。'; }
 });

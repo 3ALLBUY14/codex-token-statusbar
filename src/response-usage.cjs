@@ -66,6 +66,30 @@ class ResponseLedger {
     if (!old && this.records.size >= 100000) { this.limited = true; return; }
     this.records.set(key, mergeResponse(old, record));
   }
+  exportState(limit = 5000) {
+    if (this.invalid || this.limited || this.records.size > limit) return null;
+    if (!this.records.size) return null;
+    return {
+      owner: this.owner,
+      parent: this.parent,
+      feature: this.feature,
+      model: this.model,
+      records: [...this.records.entries()],
+    };
+  }
+  restoreState(saved) {
+    if (!saved || typeof saved !== 'object' || !Array.isArray(saved.records)) return;
+    this.owner = saved.owner ?? null;
+    this.parent = saved.parent ?? null;
+    this.feature = saved.feature ?? null;
+    this.model = saved.model ?? null;
+    this.records = new Map();
+    for (const [key, record] of saved.records) {
+      if (typeof key === 'string' && record && typeof record === 'object') {
+        this.records.set(key, { ...record, usage: { ...record.usage }, cumulative: record.cumulative ? { ...record.cumulative } : null });
+      }
+    }
+  }
 }
 function buildUsageIndex(files, sessions) {
   const records = new Map(), bad = new Map(), parents = new Map(), groups = new Map(), legacyTotals = new Map();

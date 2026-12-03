@@ -24,7 +24,7 @@ async function checkSettingsUx({ win, overlay, settings, publish, artifactDirect
       const original = { ...snapshot, delivery: null };
       render({ ...original, selection: { ...original.selection, title: 'codex-token-usage-statusbar' } });
       const heading = document.getElementById('chat-title');
-      const wordsCapitalized = heading.textContent === 'Codex-Token-Usage-Statusbar' && heading.title === heading.textContent;
+      const titlePreserved = heading.textContent === 'codex-token-usage-statusbar' && heading.title === heading.textContent;
       render(original);
       const collapsed = [...document.querySelectorAll('.detail-extra')].every(item => !item.open);
       const primarySummary = outer.innerText.includes('会话累计') && outer.innerText.includes('86,420') && !outer.innerText.includes('输入 Token');
@@ -37,8 +37,8 @@ async function checkSettingsUx({ win, overlay, settings, publish, artifactDirect
       const contextParts = !parts.hidden && parts.children.length === 4 && parts.textContent.includes('75,600')
         && scale.querySelectorAll('#context-meter-fill > span').length === 4;
       const quotaList = document.getElementById('quota-windows');
-      const quotaUsage = [...quotaList.querySelectorAll('[role="meter"]')].map(meter => meter.getAttribute('aria-valuenow')).join(',');
-      const quotaMeters = quotaUsage === '82,25' && quotaList.textContent.includes('剩余 75%');
+      const quotaRemaining = [...quotaList.querySelectorAll('[role="meter"]')].map(meter => meter.getAttribute('aria-valuenow')).join(',');
+      const quotaMeters = quotaRemaining === '18,75' && quotaList.textContent.includes('剩余 75%');
       const shownQuota = snapshot.quota;
       renderQuota({ ...shownQuota, plan: 'pro', source: 'official' });
       const proQuotaHidden = quotaList.querySelectorAll('[role="meter"]').length === 1
@@ -53,7 +53,7 @@ async function checkSettingsUx({ win, overlay, settings, publish, artifactDirect
         && document.getElementById('token-fold-summary').textContent === '1.84M Token';
       document.querySelector('#detail-tools > summary').click();
       const toolsReachable = outer.innerText.includes('命令执行');
-      return { wordsCapitalized, summaryCollapsed: collapsed, primarySummary, ringMatchesContext, contextLegend, contextParts, quotaMeters, proQuotaHidden, distinctCards, tokenDetails, tokenBreakdown, toolsReachable, cPanelStayedOpen: outer.classList.contains('open') };
+      return { titlePreserved, summaryCollapsed: collapsed, primarySummary, ringMatchesContext, contextLegend, contextParts, quotaMeters, proQuotaHidden, distinctCards, tokenDetails, tokenBreakdown, toolsReachable, cPanelStayedOpen: outer.classList.contains('open') };
     })()`);
     publish(); await pause(150);
     result.refreshPreservedFold = await view('document.getElementById("detail-tokens").open');

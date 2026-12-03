@@ -1,7 +1,6 @@
 'use strict';
 const api = window.codexStatusbar;
 const $ = id => document.getElementById(id);
-const titleWords = new Intl.Segmenter(undefined, { granularity: 'word' });
 const snapshotGuard = new SnapshotGuard();
 let snapshot = null;
 let detailsOpen = false;
@@ -23,7 +22,7 @@ function chooseDetailPage(page) {
     $(`tab-${name}`).setAttribute('aria-selected', String(selected)); $(`tab-${name}`).tabIndex = selected ? 0 : -1;
     $(`${name}-panel`).hidden = !selected;
   }
-  $('details').scrollTop = 0;
+  $('detail-body').scrollTop = 0;
   renderActivity();
   window.requestPanel.update(snapshot, detailsOpen && page === 'requests');
   measure();
@@ -79,7 +78,10 @@ function renderModelPage(session) {
   for (const button of $('model-picker').children) { const selected = button.dataset.model === selectedModel; button.setAttribute('aria-selected', String(selected)); button.tabIndex = selected ? 0 : -1; }
   const row = rows.find(item => item.model === selectedModel);
   $('model-page-empty').hidden = Boolean(row); $('model-page-numbers').hidden = !row;
-  $('model-tab-label').textContent = rows.length ? `模型 ${rows.filter(item => !/未归属|未记录/.test(item.model)).length}` : '模型';
+  const knownModelCount = rows.filter(item => !/未归属|未记录/.test(item.model)).length;
+  $('model-tab-label').textContent = '模型';
+  $('model-count').textContent = knownModelCount ? String(knownModelCount) : '';
+  $('model-count').hidden = !knownModelCount;
   $('model-page-meta').textContent = row ? `${row.model === session.model ? '当前模型' : /未归属|未记录/.test(row.model) ? '归属待确认' : '历史模型'} · 占会话 ${session.totals.total_tokens ? (row.total_tokens * 100 / session.totals.total_tokens).toFixed(1) : '0.0'}%${rows.length > visible.length ? ' · 按用量列前 30 个' : ''}` : '';
   for (const [id, field] of [['model-total', 'total_tokens'], ['model-input', 'input_tokens'], ['model-cached', 'cached_input_tokens'], ['model-output', 'output_tokens'], ['model-reasoning', 'reasoning_output_tokens'], ['model-requests', 'requests']]) $(id).textContent = row ? Number.isFinite(row[field]) ? number(row[field]) : '未记录' : '—';
 }
@@ -125,6 +127,15 @@ function compact(value) {
   if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
   return String(value);
 }
+function speedTier(speed) {
+  if (!Number.isFinite(speed) || speed < 0) return { barClass: 'dim', tone: 'blue', label: '', tip: '完成一轮后显示上一轮平均输出速度' };
+  const legend = '≥60 流畅 · 25–59.9 正常 · 10–24.9 偏慢 · <10 极慢';
+  if (speed >= 60) return { barClass: 'ok', tone: 'teal', label: '流畅', tip: `上轮均速：流畅（${legend}）` };
+  if (speed >= 25) return { barClass: 'speed-value', tone: 'blue', label: '正常', tip: `上轮均速：正常（${legend}）` };
+  if (speed >= 10) return { barClass: 'warm', tone: 'amber', label: '偏慢', tip: `上轮均速：偏慢（${legend}）` };
+  return { barClass: 'hot', tone: 'rose', label: '极慢', tip: `上轮均速：极慢（${legend}）` };
+}
+
 const number = value => Number.isFinite(value) ? value.toLocaleString('zh-CN') : '—';
 const time = value => Number.isFinite(value) ? `${(value / 1000).toFixed(1)}s` : '—';
 const contextPartLabels = {
@@ -189,7 +200,8 @@ function renderQuota(quota) {
     const label = document.createElement('b'), remaining = document.createElement('strong');
     const progress = document.createElement('div'), fill = document.createElement('i'), detail = document.createElement('small');
     row.className = 'quota-row';
-    row.dataset.tone = expired[index] ? 'muted' : window.percent >= 95 ? 'rose' : window.percent >= 80 ? 'amber' : 'blue';
+    const remainingPercent = Number.isFinite(window.percent) ? Math.max(0, Math.min(100, Math.round((100 - window.percent) * 10) / 10)) : null;
+    row.dataset.tone = expired[index] ? 'muted' : remainingPercent === null ? 'muted' : remainingPercent <= 5 ? 'rose' : remainingPercent <= 20 ? 'amber' : 'blue';
     summary.className = 'quota-row-heading';
     label.textContent = quotaWindowLabel(window.minutes);
     if (window.percent === undefined) {
@@ -200,15 +212,15 @@ function renderQuota(quota) {
       list.append(row);
       continue;
     }
-    remaining.textContent = `${expired[index] ? '上次剩余' : '剩余'} ${quotaPercent.format(100 - window.percent)}%`;
+    remaining.textContent = `${expired[index] ? '上次剩余' : '剩余'} ${quotaPercent.format(remainingPercent)}%`;
     summary.append(label, remaining);
     progress.className = 'monitor-progress quota-meter';
     progress.setAttribute('role', 'meter');
-    progress.setAttribute('aria-label', `${label.textContent}已用`);
+    progress.setAttribute('aria-label', `${label.textContent}剩余`);
     progress.setAttribute('aria-valuemin', '0');
     progress.setAttribute('aria-valuemax', '100');
-    progress.setAttribute('aria-valuenow', String(window.percent));
-    fill.style.width = `${window.percent}%`;
+    progress.setAttribute('aria-valuenow', String(remainingPercent));
+    fill.style.width = `${remainingPercent}%`;
     progress.append(fill);
     const reset = expired[index] ? '已到重置时间，等待新记录' : window.reset !== null ? `${quotaDate.format(window.reset)} 重置` : '未记录重置时间';
     detail.textContent = `已用 ${quotaPercent.format(window.percent)}% · ${reset}`;
@@ -337,6 +349,7 @@ function measure() {
 }
 function detailVisibility(open) {
   detailsOpen = open;
+  if (open) $('bar').classList.remove('pointer-near');
   $('details').classList.toggle('open', open);
   document.querySelector('[data-action=details]').setAttribute('aria-expanded', String(open));
   if (open) renderQuota(snapshot?.quota);
@@ -350,7 +363,9 @@ function render(state) {
   if (detailContext !== state.selection.threadId) {
     for (const item of document.querySelectorAll('.detail-extra')) item.open = false;
     detailContext = state.selection.threadId;
-    selectedModel = null; modelPickerKey = ''; chooseDetailPage('overview');
+    selectedModel = null; modelPickerKey = '';
+    const viewingGlobalActivity = detailsOpen && detailPage === 'activity' && $('activity-scope').value === 'all';
+    if (!viewingGlobalActivity) chooseDetailPage('overview');
   }
   snapshot = state;
   document.documentElement.classList.toggle('light', !state.dark);
@@ -366,7 +381,7 @@ function render(state) {
   gear.setAttribute('aria-label', gearLabel);
   gear.title = gearLabel;
   applyOpacity();
-  document.body.style.zoom = settings.scale;
+  if (!settings.hoverFade) $('bar').classList.remove('pointer-near');
   $('shell').classList.toggle('bottom', settings.placement !== 'top-right');
   $('bar').classList.toggle('zu-light', !state.dark);
   $('bar').classList.toggle('draggable', settings.allowDrag && !settings.dockToComposer);
@@ -381,8 +396,10 @@ function render(state) {
   }
   for (const metric of MetricOptions.metrics) metricNodes.get(metric.id).hidden = !settings[metric.setting];
   const speed = s?.lastTurn?.speed?.tokensPerSecond;
-  $('speed').textContent = Number.isFinite(speed) ? `~${speed.toFixed(1)}` : '—';
-  $('speed').className = `v ${speed >= 70 ? 'ok' : speed >= 40 ? 'warm' : Number.isFinite(speed) ? 'hot' : 'dim'}`;
+  const tier = speedTier(speed);
+  $('speed').textContent = Number.isFinite(speed) ? `≈${speed.toFixed(1)}` : '—';
+  $('speed').className = `v ${tier.barClass}`;
+  metricNodes.get('speed').title = tier.tip;
   $('ttft').textContent = time(s?.lastTurn?.firstTokenMs);
   const pct = s?.context.percent;
   const contextClass = s?.context.exceeded || s?.context.level === 'critical' ? 'hot' : s?.context.level === 'warning' ? 'warm' : Number.isFinite(pct) ? 'ok' : 'dim';
@@ -439,9 +456,8 @@ function render(state) {
   runState.classList.toggle('running', Boolean(s?.active));
   $('binding').textContent = modes[state.selection.mode];
   const title = state.selection.title || '当前聊天';
-  $('chat-title').textContent = Array.from(titleWords.segment(title), ({ segment }) =>
-    segment.replace(/^\p{Ll}/u, letter => letter.toUpperCase())).join('');
-  $('chat-title').title = $('chat-title').textContent;
+  $('chat-title').textContent = title;
+  $('chat-title').title = title;
   $('model').textContent = s?.model ?? '模型待记录';
   $('thread').textContent = state.selection.threadId?.slice(0, 8) ?? '—';
   for (const [id, field] of [['input-detail','input_tokens'], ['cached-detail','cached_input_tokens'], ['output-detail','output_tokens'], ['reasoning-detail','reasoning_output_tokens']]) {
@@ -469,6 +485,12 @@ function render(state) {
   $('time-detail').textContent = `${time(s?.lastTurn?.durationMs)} / ${time(s?.lastTurn?.firstTokenMs)}`;
   $('ttft-detail').textContent = $('ttft').textContent;
   $('speed-detail').textContent = Number.isFinite(speed) ? `≈ ${speed.toFixed(1)} t/s` : '—';
+  $('speed-detail').title = tier.tip;
+  const speedTile = $('speed-detail').closest('.monitor-tile');
+  if (speedTile) {
+    speedTile.dataset.tone = tier.tone;
+    speedTile.title = tier.tip;
+  }
   $('speed-note').textContent = Number.isFinite(speed)
     ? `平均速度＝上一轮输出 Token ÷ ${s.lastTurn.speed.excludesFirstToken ? '（轮次耗时－首 Token 延迟）' : '轮次耗时'}。包含推理输出、工具执行和多次模型调用，不能代表纯生成速度。`
     : '完成一轮并记录输出 Token 与耗时后显示平均速度。它包含工具执行和多次模型调用，不能代表纯生成速度。';
@@ -495,16 +517,26 @@ function render(state) {
 document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (action === 'details') detailVisibility(!detailsOpen);
-  if (action === 'settings') api.settings(event.target.closest('#gear.has-update') ? 'updates' : undefined);
-  if (action === 'refresh') api.refresh();
+  else if (action === 'settings') api.settings(event.target.closest('#gear.has-update') ? 'updates' : undefined);
+  else if (action === 'refresh') api.refresh();
+  else if (detailsOpen && !event.target.closest('#bar, #details')) detailVisibility(false);
 });
-$('bar').addEventListener('mouseenter', () => $('bar').classList.add('pointer-near'));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && detailsOpen) {
+    event.preventDefault();
+    detailVisibility(false);
+  }
+});
+$('bar').addEventListener('mouseenter', () => {
+  if (snapshot?.settings.hoverFade && !detailsOpen && !dragPointer) $('bar').classList.add('pointer-near');
+});
 $('bar').addEventListener('mouseleave', () => $('bar').classList.remove('pointer-near'));
 $('bar').addEventListener('pointerdown', event => {
   if (!snapshot?.settings.allowDrag || snapshot?.settings.dockToComposer || event.button !== 0 || event.target.closest('button')) return;
   event.preventDefault();
   dragError = '';
   dragPointer = event.pointerId;
+  $('bar').classList.remove('pointer-near');
   $('bar').setPointerCapture(dragPointer);
   $('bar').classList.add('dragging');
   api.drag('start', { x: event.screenX, y: event.screenY });
@@ -527,6 +559,9 @@ new ResizeObserver(measure).observe($('shell'));
 api.onSnapshot(render);
 api.onOpacityPreview(value => { opacityPreview = value; applyOpacity(); });
 api.onCompact(layout => { availableWidth = layout.availableWidth; availableHeight = layout.availableHeight; titlebarHeight = layout.titlebarHeight; $('shell').classList.toggle('compact', layout.compact); measure(); });
-api.onCollapse(() => $('bar').classList.remove('pointer-near'));
+api.onCollapse(() => {
+  $('bar').classList.remove('pointer-near');
+  if (detailsOpen) detailVisibility(false);
+});
 api.onDragError(message => { dragError = message; if (snapshot) render(snapshot); });
 api.ready();

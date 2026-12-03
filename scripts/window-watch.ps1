@@ -63,9 +63,11 @@ public static class CodexStatusbarWindows {
     }
     public static string Sample(int ownPid, long probeWindow) {
         var foreground = probeWindow == 0 ? GetForegroundWindow() : new IntPtr(probeWindow);
+        if (foreground == IntPtr.Zero) return Hidden();
         uint pid;
         GetWindowThreadProcessId(foreground, out pid);
-        if (pid == ownPid) return Hidden(true);
+        if (pid == 0) return Hidden();
+        if (ownPid > 0 && pid == (uint)ownPid) return Hidden(true);
         if (!IsCodexProcess(pid)) return Hidden();
         IntPtr host = IntPtr.Zero;
         long bestArea = 0;
@@ -102,7 +104,7 @@ public static class CodexStatusbarWindows {
     }
 }
 '@
-[void][CodexStatusbarWindows]::SetProcessDpiAwarenessContext([IntPtr]::new(-4))
+try { [void][CodexStatusbarWindows]::SetProcessDpiAwarenessContext([IntPtr]::new(-4)) } catch {}
 $windowPrevious = ''
 $lastOutput = [DateTime]::MinValue
 $lastTitleAt = [DateTime]::MinValue
@@ -120,7 +122,10 @@ do {
                 $element = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]::new([long]$sampleObject.handle))
                 $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
                 $document = $element.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-                if ($document) { $documentTitle = $document.Current.Name }
+                if ($document) {
+                    $candidateTitle = $document.Current.Name
+                    if ($candidateTitle -and $candidateTitle.Length -le 2048) { $documentTitle = $candidateTitle }
+                }
             } catch { $documentTitle = $null }
             $lastTitleAt = $now
             $lastTitleHandle = $sampleObject.handle

@@ -7,9 +7,14 @@ const LIMIT = 32 * 1024 * 1024;
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const usage = value => value && ['input_tokens', 'cached_input_tokens', 'output_tokens', 'reasoning_output_tokens', 'total_tokens'].every(key => count(value[key]));
+function validLedger(ledger) {
+  if (ledger === null || ledger === undefined) return true;
+  if (!ledger || typeof ledger !== 'object' || !Array.isArray(ledger.records) || ledger.records.length > 5000) return false;
+  return ledger.records.every(entry => Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string' && entry[1] && typeof entry[1] === 'object' && UUID.test(entry[1].thread ?? '') && typeof entry[1].response === 'string' && usage(entry[1].usage));
+}
 function validCheckpoint(value) {
   const s = value?.snapshot;
-  return value && count(value.size) && Number.isFinite(value.mtimeMs) && typeof value.identity === 'string' && /^[a-f0-9]{64}$/.test(value.fingerprint ?? '') && typeof value.isRootDesktop === 'boolean' && count(value.skippedLines) && s && UUID.test(s.threadId ?? '') && s.active === false && usage(s.totals) && s.context && s.toolUsage && count(s.toolUsage.total) && Array.isArray(s.toolUsage.records) && s.toolUsage.records.length <= 200 && Array.isArray(s.toolUsage.byType) && Array.isArray(value.daily) && value.daily.every(row => Array.isArray(row) && /^\d{4}-\d\d-\d\d$/.test(row[0]) && usage(row[1]));
+  return value && count(value.size) && Number.isFinite(value.mtimeMs) && typeof value.identity === 'string' && /^[a-f0-9]{64}$/.test(value.fingerprint ?? '') && typeof value.isRootDesktop === 'boolean' && count(value.skippedLines) && s && UUID.test(s.threadId ?? '') && s.active === false && usage(s.totals) && s.context && s.toolUsage && count(s.toolUsage.total) && Array.isArray(s.toolUsage.records) && s.toolUsage.records.length <= 200 && Array.isArray(s.toolUsage.byType) && Array.isArray(value.daily) && value.daily.every(row => Array.isArray(row) && /^\d{4}-\d\d-\d\d$/.test(row[0]) && usage(row[1])) && validLedger(value.ledger);
 }
 async function fingerprint(handle, size) {
   const hash = crypto.createHash('sha256');
@@ -57,7 +62,14 @@ class StatisticsCache {
       const payload = JSON.stringify({ version: this.version, source: this.source, entries });
       await fs.mkdir(path.dirname(this.filename), { recursive: true });
       await fs.writeFile(this.filename + '.tmp', JSON.stringify({ payload, sha256: digest(payload) }), { mode: 0o600 });
-      await fs.rename(this.filename + '.tmp', this.filename); this.error = null;
+      try {
+        await fs.rename(this.filename + '.tmp', this.filename);
+      } catch (error) {
+        if (error.code !== 'EXDEV') throw error;
+        await fs.copyFile(this.filename + '.tmp', this.filename);
+        try { await fs.unlink(this.filename + '.tmp'); } catch {}
+      }
+      this.error = null;
     } catch { this.error = 'write-error'; }
   }
 }
